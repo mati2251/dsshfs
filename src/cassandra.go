@@ -1,4 +1,4 @@
-package main
+package src
 
 import (
 	"fmt"
@@ -12,16 +12,15 @@ var (
 	clearQuery  *gocql.Query
 )
 
-func initCassandraSession() (*gocql.Session, error) {
+func InitCassandraSession() (*gocql.Session, error) {
 	cluster := gocql.NewCluster("172.28.0.10", "172.28.0.11", "172.28.0.12", "172.28.0.13")
-	cluster.Keyspace = "elections"
 	return cluster.CreateSession()
 }
 
-func initQuery(session *gocql.Session) {
-	voteQuery = session.Query(`UPDATE votes SET votes = votes + 1 WHERE district_id = ? AND party_id = ? AND candidate_id = ?`)
-	resultQuery = session.Query(`SELECT district_id, party_id, candidate_id, votes FROM votes WHERE district_id = ?`)
-	clearQuery = session.Query(`TRUNCATE votes`).Consistency(gocql.All)
+func InitQuery(session *gocql.Session) {
+	voteQuery = session.Query(`UPDATE elections.votes SET votes = votes + 1 WHERE district_id = ? AND party_id = ? AND candidate_id = ?`)
+	resultQuery = session.Query(`SELECT district_id, party_id, candidate_id, votes FROM elections.votes WHERE district_id = ?`)
+	clearQuery = session.Query(`TRUNCATE elections.votes`).Consistency(gocql.All)
 }
 
 func castVote(districtID, partyID, candidateID int) error {
@@ -33,6 +32,6 @@ func castVote(districtID, partyID, candidateID int) error {
 	return nil
 }
 
-func clearVotes() error {
+func ClearVotes() error {
 	return clearQuery.Exec()
 }

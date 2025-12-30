@@ -1,4 +1,4 @@
-package main
+package src
 
 import (
 	"flag"
@@ -15,7 +15,7 @@ const (
 	workers       = 10
 )
 
-func vote(election Election) error {
+func Vote(election Election) error {
 	if flag.NArg() < 5 {
 		return fmt.Errorf("not enough arguments for voting")
 	}
@@ -26,19 +26,19 @@ func vote(election Election) error {
 		os.Exit(1)
 	}
 
-	party, partyID, ok := parseArgToItem(flag.Arg(3), district.Parties)
+	party, partyID, ok := parseArgToItem(flag.Arg(3), election.Parties)
 	if !ok {
 		fmt.Printf("Invalid party: %s\n", flag.Arg(3))
 		os.Exit(1)
 	}
-	candidate, candidateID, ok := parseArgToItem(flag.Arg(4), party.Candidates)
+	candidate, candidateID, ok := parseArgToItem(flag.Arg(4), election.Candidates[districtID][partyID])
 	if !ok {
 		fmt.Printf("Invalid candidate: %s\n", flag.Arg(4))
 		os.Exit(1)
 	}
 
 	fmt.Printf("Voting for candidate %s (ID: %d) from party %s (ID: %d) in district %s (ID: %d)\n",
-		candidate.Name, candidateID, party.PartyName, partyID, district.Name, districtID)
+		candidate.Name, candidateID, party.Name, partyID, district.Name, districtID)
 
 	err := castVote(districtID, partyID, candidateID)
 	if err != nil {
@@ -48,7 +48,7 @@ func vote(election Election) error {
 	return nil
 }
 
-func voteLoad(election Election) error {
+func VoteLoad(election Election) error {
 
 	if flag.NArg() < 4 {
 		return fmt.Errorf("not enough arguments for vote load")
@@ -99,24 +99,22 @@ func heavyVoter(election Election, votesChan <-chan struct{}, wg *sync.WaitGroup
 	wg.Add(1)
 	source := rand.NewSource(time.Now().UnixNano())
 	rng := rand.New(source)
-
+	partiesIDs := election.GetPartyIDs()
+	districtsIDs := election.GetDistrictIDs()
 	for range votesChan {
-		d := election.Districts[rng.Intn(len(election.Districts))]
-		p := d.Parties[rng.Intn(len(d.Parties))]
-		c := p.Candidates[rng.Intn(len(p.Candidates))]
-
-		err := voteQuery.Bind(
-			d.DistrictID,
-			p.PartyID,
-			c.CandidateID,
-		).Exec()
-
+		districtID := districtsIDs[rng.Intn(len(districtsIDs))]
+		partyID := partiesIDs[rng.Intn(len(partiesIDs))]
+		candidateIDs := election.GetCandidateIDs(districtID, partyID)
+		if len(candidateIDs) == 0 {
+			fmt.Printf("No candidates found for district ID %d and party ID %d\n", districtID, partyID)
+			continue
+		}
+		candidateID := candidateIDs[rng.Intn(len(candidateIDs))]
+		err := castVote(districtID, partyID, candidateID)
 		if err != nil {
 			fmt.Printf("vote failed (district=%d party=%d candidate=%d): %v\n",
-				d.DistrictID, p.PartyID, c.CandidateID, err)
-			break
+				districtID, partyID, candidateID, err)
 		}
 	}
 	wg.Done()
 }
-

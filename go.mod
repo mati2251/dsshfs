@@ -1,4 +1,4 @@
-module github.com/mati2251/dsshfs
+module github.com/mati2251/ddhondt
 
 go 1.25.4
 

@@ -4,3 +4,21 @@ votes-count:
     | head -n -2 \
     | tail -n +5 \
     | awk '{s+=$1} END {print s}'
+
+clear:
+    go run cmd/* lists-example.json clear
+
+vote district="1" party="1" candidate="1":
+    go run cmd/* lists-example.json vote {{district}} {{party}} {{candidate}}
+
+vote-load time="10" count="1000":
+    go run cmd/* lists-example.json vote-load {{time}} {{count}}
+
+results:
+    go run cmd/* lists-example.json results
+
+cassandra-start:
+    docker-compose up
+
+cqlsh:
+    cqlsh 172.28.0.10
