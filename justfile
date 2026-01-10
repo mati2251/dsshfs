@@ -11,8 +11,8 @@ clear:
 vote district="1" party="1" candidate="1":
     go run cmd/* lists-example.json vote {{district}} {{party}} {{candidate}}
 
-vote-load time="10" count="1000":
-    go run cmd/* lists-example.json vote-load {{time}} {{count}}
+vote-load type="dirchlet" time="10" count="10000":
+    go run cmd/* lists-example.json vote-load {{type}} {{time}} {{count}}
 
 results:
     go run cmd/* lists-example.json results

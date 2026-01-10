@@ -3,6 +3,7 @@ package src
 import (
 	"flag"
 	"fmt"
+	"gonum.org/v1/gonum/stat/distuv"
 	"math/rand"
 	"os"
 	"strconv"
@@ -49,12 +50,13 @@ func Vote(election Election) error {
 }
 
 func VoteLoad(election Election) error {
-	if flag.NArg() < 4 {
+	if flag.NArg() < 5 {
 		return fmt.Errorf("not enough arguments for vote load")
 	}
 
-	timeArg := flag.Arg(2)
-	votesArg := flag.Arg(3)
+	typ := flag.Arg(2)
+	timeArg := flag.Arg(3)
+	votesArg := flag.Arg(4)
 
 	durationSeconds, err := strconv.Atoi(timeArg)
 	if err != nil {
@@ -79,8 +81,13 @@ func VoteLoad(election Election) error {
 	defer ticker.Stop()
 	voutesCount := 0
 
-	preferences := generatePreferences(election)
-	preferences = weightsToVotes(preferences, votesCount)
+	var preferences Preferences
+	if typ == "random" {
+		preferences = generatePreferences(election)
+		preferences = weightsToVotes(preferences, votesCount)
+	} else { 
+		preferences = generatePreferencesDirichlet(election, votesCount)
+	}
 
 	for range workers {
 		go voter(votesChan, &wg)
@@ -212,7 +219,7 @@ func generatePreferences(e Election) Preferences {
 	usedWeights := 0
 	for _, partyID := range partyIDs {
 		var weight int
-		max_val := min(58, 98 - usedWeights)
+		max_val := min(58, 98-usedWeights)
 		if max_val <= 0 {
 			max_val = 1
 		}
@@ -233,6 +240,102 @@ func generatePreferences(e Election) Preferences {
 			p.Candidates[districtID][partyID] = make(map[int]int)
 			for candidateID := range e.Candidates[districtID][partyID] {
 				p.Candidates[districtID][partyID][candidateID] = rng.Intn(100)
+			}
+		}
+	}
+
+	return p
+}
+
+func dirichlet(alpha []float64, rng *rand.Rand) []float64 {
+	out := make([]float64, len(alpha))
+	sum := 0.0
+
+	for i, a := range alpha {
+		g := distuv.Gamma{
+			Alpha: a,
+			Beta:  1.0,
+			Src:   rng,
+		}
+		x := g.Rand()
+		out[i] = x
+		sum += x
+	}
+
+	for i := range out {
+		out[i] /= sum
+	}
+
+	return out
+}
+
+func generatePreferencesDirichlet(e Election, totalVotes int) Preferences {
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+
+	p := Preferences{
+		Districts:  make(map[int]int),
+		Parties:    make(map[int]map[int]int),
+		Candidates: make(map[int]map[int]map[int]int),
+	}
+
+	partyIDs := e.GetPartyIDs()
+	districtCount := len(e.Districts)
+
+	alphaParties := make([]float64, len(partyIDs))
+	for i := range alphaParties {
+		switch {
+		case i < 2:
+			alphaParties[i] = 8.0
+		case i == 2:
+			alphaParties[i] = 4.0
+		default:
+			alphaParties[i] = 1.2
+		}
+	}
+
+	for districtID := range e.Districts {
+		dVotes := totalVotes / districtCount
+		p.Districts[districtID] = dVotes
+
+		p.Parties[districtID] = make(map[int]int)
+		p.Candidates[districtID] = make(map[int]map[int]int)
+
+		partyShares := dirichlet(alphaParties, rng)
+
+		for i, partyID := range partyIDs {
+			share := partyShares[i]
+
+			if share < voteThreshold/100.0 {
+				p.Parties[districtID][partyID] = 0
+				p.Candidates[districtID][partyID] = map[int]int{}
+				continue
+			}
+
+			partyVotes := int(share * float64(dVotes))
+			p.Parties[districtID][partyID] = partyVotes
+
+			candidateIDs := e.GetCandidateIDs(districtID, partyID)
+
+			alphaCandidates := make([]float64, len(candidateIDs))
+			for i := range alphaCandidates {
+				alphaCandidates[i] = 2.0 / float64(i+1)
+			}
+
+			cShares := dirichlet(alphaCandidates, rng)
+
+			p.Candidates[districtID][partyID] = make(map[int]int)
+			assigned := 0
+			for i, cid := range candidateIDs {
+				v := int(cShares[i] * float64(partyVotes))
+				p.Candidates[districtID][partyID][cid] = v
+				assigned += v
+			}
+
+			for cid := range p.Candidates[districtID][partyID] {
+				if assigned < partyVotes {
+					p.Candidates[districtID][partyID][cid]++
+					assigned++
+				}
 			}
 		}
 	}
