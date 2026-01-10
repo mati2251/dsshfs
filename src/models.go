@@ -42,6 +42,12 @@ type vote struct {
 	candidateID int
 }
 
+type quotient struct {
+	value   float64
+	partyID int
+	divider int
+}
+
 func (e Election) GetDistrictIDs() []int {
 	if e.districtIDs == nil {
 		for districtID := range e.Districts {

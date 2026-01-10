@@ -84,10 +84,10 @@ func VoteLoad(election Election) error {
 	var preferences Preferences
 	if typ == "random" {
 		preferences = generatePreferences(election)
-		preferences = weightsToVotes(preferences, votesCount)
-	} else { 
+	} else {
 		preferences = generatePreferencesDirichlet(election, votesCount)
 	}
+	preferences = weightsToVotes(preferences, votesCount)
 
 	for range workers {
 		go voter(votesChan, &wg)
