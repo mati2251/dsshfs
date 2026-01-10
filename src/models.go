@@ -3,12 +3,12 @@ package src
 import "strconv"
 
 type Election struct {
-	ElectionID   string           `json:"election_id"`
-	Districts    map[int]District `json:"districts"`
-	districtIDs  []int
-	Parties      map[int]Party `json:"parties"`
-	partiesIDs   []int
-	Candidates   map[int]map[int]map[int]Candidate `json:"candidates"`
+	ElectionID    string           `json:"election_id"`
+	Districts     map[int]District `json:"districts"`
+	districtIDs   []int
+	Parties       map[int]Party `json:"parties"`
+	partiesIDs    []int
+	Candidates    map[int]map[int]map[int]Candidate `json:"candidates"`
 	candidatesIDs map[int]map[int][]int
 }
 
@@ -28,6 +28,18 @@ type Candidate struct {
 
 type Identifiable interface {
 	GetName() string
+}
+
+type Preferences struct {
+	Districts  map[int]int
+	Parties    map[int]map[int]int
+	Candidates map[int]map[int]map[int]int
+}
+
+type vote struct {
+	districtID  int
+	partyID     int
+	candidateID int
 }
 
 func (e Election) GetDistrictIDs() []int {
@@ -71,32 +83,12 @@ func (e Election) GetCandidateIDs(districtID int, partyID int) []int {
 	return e.candidatesIDs[districtID][partyID]
 }
 
-
-
 func (d District) GetName() string { return d.Name }
 
 func (p Party) GetName() string { return p.Name }
 
 func (c Candidate) GetName() string { return c.Name }
 
-//	func (e Election) GetCandidate(district string, party string, candidate string) (Candidate, int, bool) {
-//		_, districtID, found := parseArgToItem(district, e.Districts)
-//		if !found {
-//			var zero Candidate
-//			return zero, -1, false
-//		}
-//		_, partyID, found := parseArgToItem(party, e.Parties)
-//		if !found {
-//			var zero Candidate
-//			return zero, -1, false
-//		}
-//		candidatesList, ok := e.Candidates[strconv.Itoa(districtID)][strconv.Itoa(partyID)]
-//		if !ok {
-//			var zero Candidate
-//			return zero, -1, false
-//		}
-//		return parseArgToItem(candidate, candidatesList)
-//	}
 func parseArgToItem[T Identifiable](arg string, items map[int]T) (T, int, bool) {
 	var zero T
 	id, err := strconv.Atoi(arg)
