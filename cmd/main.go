@@ -74,8 +74,12 @@ func main() {
 	switch cmd {
 	case "vote":
 		if err := e.Vote(election); err != nil {
-			fmt.Printf("Error voting: %v\n", err)
+			fmt.Printf("Error voting, contant with administrator: %v\n", err)
 			os.Exit(1)
+		}
+	case "retry-vote":
+		if err := e.RetryVote(election); err != nil {
+			fmt.Printf("Error retrying vote, contant with administrator: %v\n", err)
 		}
 	case "vote-load":
 		if err := e.VoteLoad(election); err != nil {

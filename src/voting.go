@@ -3,12 +3,13 @@ package src
 import (
 	"flag"
 	"fmt"
-	"gonum.org/v1/gonum/stat/distuv"
 	"math/rand"
 	"os"
 	"strconv"
 	"sync"
 	"time"
+
+	"gonum.org/v1/gonum/stat/distuv"
 )
 
 const (
@@ -41,9 +42,46 @@ func Vote(election Election) error {
 	fmt.Printf("Voting for candidate %s (ID: %d) from party %s (ID: %d) in district %s (ID: %d)\n",
 		candidate.Name, candidateID, party.Name, partyID, district.Name, districtID)
 
-	err := castVote(districtID, partyID, candidateID)
+	uuid := GenerateUUID()
+
+	err := castVote(districtID, partyID, candidateID, uuid)
 	if err != nil {
-		return fmt.Errorf("failed to cast vote: %w", err)
+		return err
+	}
+
+	return nil
+}
+
+func RetryVote(election Election) error {
+	if flag.NArg() < 6 {
+		return fmt.Errorf("not enough arguments for voting")
+	}
+
+	district, districtID, ok := parseArgToItem(flag.Arg(2), election.Districts)
+	if !ok {
+		fmt.Printf("Invalid district: %s\n", flag.Arg(2))
+		os.Exit(1)
+	}
+
+	party, partyID, ok := parseArgToItem(flag.Arg(3), election.Parties)
+	if !ok {
+		fmt.Printf("Invalid party: %s\n", flag.Arg(3))
+		os.Exit(1)
+	}
+	candidate, candidateID, ok := parseArgToItem(flag.Arg(4), election.Candidates[districtID][partyID])
+	if !ok {
+		fmt.Printf("Invalid candidate: %s\n", flag.Arg(4))
+		os.Exit(1)
+	}
+
+	uuid := flag.Arg(5)
+
+	fmt.Printf("Voting for candidate %s (ID: %d) from party %s (ID: %d) in district %s (ID: %d)\n",
+		candidate.Name, candidateID, party.Name, partyID, district.Name, districtID)
+
+	err := retryVote(districtID, partyID, candidateID, uuid)
+	if err != nil {
+		return err
 	}
 
 	return nil
@@ -118,7 +156,8 @@ func voter(votesChan <-chan vote, wg *sync.WaitGroup) {
 	wg.Add(1)
 	count := 0
 	for vote := range votesChan {
-		err := castVote(vote.districtID, vote.partyID, vote.candidateID)
+		uuid := GenerateUUID()
+		err := castVote(vote.districtID, vote.partyID, vote.candidateID, uuid)
 		if err != nil {
 			fmt.Printf("Failed to cast vote: %v\n", err)
 		}

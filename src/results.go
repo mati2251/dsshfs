@@ -6,17 +6,12 @@ import (
 )
 
 func Results(election Election) error {
-	districtIDs := election.GetDistrictIDs()
-	for _, dID := range districtIDs {
-		result := resultQuery.Bind(dID).Iter()
-		var districtID, partyID, candidateID, votes int
-		for result.Scan(&districtID, &partyID, &candidateID, &votes) {
-			candidate := election.Candidates[districtID][partyID][candidateID]
-			candidate.Votes = votes
-			election.Candidates[districtID][partyID][candidateID] = candidate
-		}
+	election, err := GetResults(election)
+	if err != nil {
+		return fmt.Errorf("error getting results: %w", err)
 	}
 
+	districtIDs := election.GetDistrictIDs()
 	perPartyTotals := make(map[int]int)
 	partyIDs := election.GetPartyIDs()
 	for _, dID := range districtIDs {
