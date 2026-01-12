@@ -11,6 +11,7 @@ var (
 	checkBallotQuery  *gocql.Query
 	voteQuery         *gocql.Query
 	resultQuery       *gocql.Query
+	resultBallotQuery *gocql.Query
 	clearQuery        *gocql.Query
 	clearBallotsQuery *gocql.Query
 )
@@ -25,6 +26,7 @@ func InitQuery(session *gocql.Session) {
 	checkBallotQuery = session.Query(`SELECT COUNT(*) FROM elections.ballots WHERE district_id = ? AND voter_id = ?`).Consistency(gocql.Two)
 	voteQuery = session.Query(`UPDATE elections.votes SET votes = votes + 1 WHERE district_id = ? AND party_id = ? AND candidate_id = ?`).Consistency(gocql.Two)
 	resultQuery = session.Query(`SELECT district_id, party_id, candidate_id, votes FROM elections.votes WHERE district_id = ?`).Consistency(gocql.All)
+	resultBallotQuery = session.Query(`SELECT voter_id, candidate_id, party_id FROM elections.ballots WHERE district_id = ?`).Consistency(gocql.All)
 	clearQuery = session.Query(`TRUNCATE elections.votes`).Consistency(gocql.All)
 	clearBallotsQuery = session.Query(`TRUNCATE elections.ballots`).Consistency(gocql.All)
 }
@@ -99,6 +101,39 @@ func GetResults(e Election) (Election, error) {
 			candidate := e.Candidates[districtID][partyID][candidateID]
 			candidate.Votes = votes
 			e.Candidates[districtID][partyID][candidateID] = candidate
+		}
+	}
+	return e, nil
+}
+
+func GetResultsOffical(e Election) (Election, error) {
+	districtIDs := e.GetDistrictIDs()
+	for _, dID := range districtIDs {
+		districtResults := make(map[int]map[int]int)
+		i := 0
+		result := resultBallotQuery.Bind(dID).Iter()
+		i++
+		if i == 4 {
+			break
+		}
+		var voterID gocql.UUID
+		var partyID, candidateID int
+		for result.Scan(&voterID, &candidateID, &partyID) {
+			if districtResults[partyID] == nil {
+				districtResults[partyID] = make(map[int]int)
+			}
+			districtResults[partyID][candidateID]++
+		}
+		for pID, candidates := range districtResults {
+			for cID, votes := range candidates {
+				candidate := e.Candidates[dID][pID][cID]
+				candidate.Votes = votes
+				e.Candidates[dID][pID][cID] = candidate
+			}
+		}
+		err := result.Close()
+		if err != nil {
+			return e, fmt.Errorf("error getting official results for district %d: %w", dID, err)
 		}
 	}
 	return e, nil

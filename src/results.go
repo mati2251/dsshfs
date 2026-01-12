@@ -1,6 +1,7 @@
 package src
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 )
@@ -10,7 +11,51 @@ func Results(election Election) error {
 	if err != nil {
 		return fmt.Errorf("error getting results: %w", err)
 	}
+	return results(election)
+}
 
+func OfficalResults(election Election) error {
+	election, err := GetResultsOffical(election)
+	if err != nil {
+		return fmt.Errorf("error getting official results: %w", err)
+	}
+	return results(election)
+}
+
+func CompareResults(e Election) error {
+	var clone Election
+	data, _ := json.Marshal(e)
+	json.Unmarshal(data, &clone)
+	fastResults, err := GetResults(e)
+	if err != nil {
+		return fmt.Errorf("error getting fast results: %w", err)
+	}
+	officialResults, err := GetResultsOffical(clone)
+	if err != nil {
+		return fmt.Errorf("error getting official results: %w", err)
+	}
+	districtIDs := e.GetDistrictIDs()
+	for _, dID := range districtIDs {
+		partyIDs := e.GetPartyIDs()
+		for _, pID := range partyIDs {
+			candidateIDs := e.GetCandidateIDs(dID, pID)
+			for _, cID := range candidateIDs {
+				fastCandidate := fastResults.Candidates[dID][pID][cID]
+				officialCandidate := officialResults.Candidates[dID][pID][cID]
+				if fastCandidate.Votes != officialCandidate.Votes {
+					fmt.Printf("Discrepancy found for Candidate %s ID %d in District %s ID %d, Party %s ID %d: Fast Votes = %d, Official Votes = %d\n",
+						fastCandidate.GetName(), cID,
+						e.Districts[dID].GetName(), dID,
+						e.Parties[pID].GetName(), pID,
+						fastCandidate.Votes, officialCandidate.Votes)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func results(election Election) error {
 	districtIDs := election.GetDistrictIDs()
 	perPartyTotals := make(map[int]int)
 	partyIDs := election.GetPartyIDs()

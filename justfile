@@ -22,6 +22,12 @@ vote-load type="dirchlet" time="10" count="10000":
 results:
     go run cmd/* lists-example.json results
 
+official-results:
+    go run cmd/* lists-example.json official-results
+
+compare-results:
+    go run cmd/* lists-example.json compare-results
+
 cassandra-start:
     docker-compose up
 

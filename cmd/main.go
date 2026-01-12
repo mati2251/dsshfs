@@ -94,6 +94,14 @@ func main() {
 		if err := e.Results(election); err != nil {
 			fmt.Printf("Error calculating results: %v\n", err)
 		}
+	case "official-results":
+		if err := e.OfficalResults(election); err != nil {
+			fmt.Printf("Error calculating official results: %v\n", err)
+		}
+	case "compare-results":
+		if err := e.CompareResults(election); err != nil {
+			fmt.Printf("Error comparing results: %v\n", err)
+		}
 	default:
 		flag.Usage()
 	}
