@@ -18,5 +18,5 @@ CREATE TABLE elections.ballots (
     candidate_id int,
     voter_id uuid,
     voted_at timestamp,
-    PRIMARY KEY ((district_id), voter_id)
+    PRIMARY KEY ((district_id), voter_id, party_id, candidate_id)
 );
